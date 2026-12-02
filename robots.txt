@@ -1,0 +1,3 @@
+# Power Motor PWA: interface interna (intranet), sem indexacao
+User-agent: *
+Disallow: /

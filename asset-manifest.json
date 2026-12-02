@@ -1,0 +1,19 @@
+{
+  "files": {
+    "main.js": "/Power-Motor-APK/static/js/main.38ee2b0a.chunk.js",
+    "main.js.map": "/Power-Motor-APK/static/js/main.38ee2b0a.chunk.js.map",
+    "runtime-main.js": "/Power-Motor-APK/static/js/runtime-main.13dff410.js",
+    "runtime-main.js.map": "/Power-Motor-APK/static/js/runtime-main.13dff410.js.map",
+    "static/js/2.6e6c0c3a.chunk.js": "/Power-Motor-APK/static/js/2.6e6c0c3a.chunk.js",
+    "static/js/2.6e6c0c3a.chunk.js.map": "/Power-Motor-APK/static/js/2.6e6c0c3a.chunk.js.map",
+    "index.html": "/Power-Motor-APK/index.html",
+    "service-worker.js": "/Power-Motor-APK/service-worker.js",
+    "service-worker.js.map": "/Power-Motor-APK/service-worker.js.map",
+    "static/js/2.6e6c0c3a.chunk.js.LICENSE.txt": "/Power-Motor-APK/static/js/2.6e6c0c3a.chunk.js.LICENSE.txt"
+  },
+  "entrypoints": [
+    "static/js/runtime-main.13dff410.js",
+    "static/js/2.6e6c0c3a.chunk.js",
+    "static/js/main.38ee2b0a.chunk.js"
+  ]
+}
