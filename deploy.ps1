@@ -7,6 +7,8 @@
     arquivos pelo novo build.
 
     O que ele faz:
+      0. Valida o build (arquivos obrigatorios, bundle principal, build antigo
+         e referencias orfas a static/media) antes de publicar.
       1. Ajusta os caminhos absolutos ("/...") para o prefixo "/Power-Motor-APK/"
          (necessario porque o site fica em https://<user>.github.io/Power-Motor-APK/).
          Ajusta index.html, static/js/main.*.chunk.js, static/js/runtime-main.*.js,
@@ -92,6 +94,45 @@ try {
         throw "Voce esta na branch '$currentBranch'. Troque para '$Branch' (git switch $Branch) antes de rodar."
     }
     Write-Ok "branch atual: $currentBranch"
+
+    # -----------------------------------------------------------------------
+    # 0. Sanidade do build (evita publicar build incompleto / antigo)
+    # -----------------------------------------------------------------------
+    Write-Step 'Validando arquivos do build'
+
+    $required = @('index.html', 'asset-manifest.json', 'service-worker.js', 'manifest.json')
+    $missing = @($required | Where-Object { -not (Test-Path -LiteralPath $_) })
+    if (@($missing).Count -gt 0) {
+        throw ('Build incompleto: nao encontrei ' + ($missing -join ', ') + '. Copie o novo build para esta pasta antes de rodar.')
+    }
+    Write-Ok 'arquivos obrigatorios presentes'
+
+    # Detecta o bundle principal realmente presente em disco
+    $mainBundles = @(Get-ChildItem -LiteralPath 'static\js' -Filter 'main.*.chunk.js' -File -ErrorAction SilentlyContinue)
+    if (@($mainBundles).Count -eq 0) {
+        throw 'Nao encontrei static/js/main.*.chunk.js. O build parece incompleto.'
+    }
+    foreach ($b in $mainBundles) {
+        $sizeKb = [math]::Round($b.Length / 1KB, 1)
+        Write-Ok ('bundle principal: ' + $b.Name + ' (' + $sizeKb + ' KB)')
+    }
+
+    # Aviso: build antigo (arquivos com data muito anterior a execucao do script)
+    $newest = ($mainBundles | Measure-Object -Property LastWriteTime -Maximum).Maximum
+    $ageHours = [math]::Round(((Get-Date) - $newest).TotalHours, 1)
+    if ($ageHours -gt 24) {
+        Write-Warn ('o bundle mais recente foi modificado ha ' + $ageHours + 'h (' + $newest.ToString('yyyy-MM-dd HH:mm') + ').')
+        Write-Warn 'Se voce gerou um build agora, os arquivos podem NAO ter sido copiados para esta pasta.'
+    }
+
+    # static/media e gerado quando o app importa imagens/fontes.
+    # Se existir referencias a /static/media no bundle mas a pasta nao existir,
+    # o build veio incompleto (imagens/fontes quebrariam em producao).
+    $mediaRefs = @(Select-String -LiteralPath $mainBundles.FullName -Pattern 'static/media/' -SimpleMatch -ErrorAction SilentlyContinue)
+    if (@($mediaRefs).Count -gt 0 -and -not (Test-Path -LiteralPath 'static\media')) {
+        Write-Warn ('o bundle referencia static/media (' + @($mediaRefs).Count + ' ocorrencia(s)) mas a pasta nao existe.')
+        Write-Warn 'O novo build provavelmente nao incluiu static/media - imagens/fontes quebrariam.'
+    }
 
     # -----------------------------------------------------------------------
     # 1. Ajuste de caminhos absolutos -> prefixo do GitHub Pages
@@ -203,11 +244,26 @@ try {
     git add -A
     if ($LASTEXITCODE -ne 0) { throw 'Falha no git add.' }
 
-    $staged = git status --porcelain
+    # IMPORTANTE: git status --porcelain mostra estado do indice + worktree.
+    # Depois do "git add -A" ele retorna vazio mesmo que haja alteracoes staged,
+    # entao usamos --cached (diff do indice contra o ultimo commit) para saber
+    # se existe algo realmente pronto para commitar.
+    $staged = git diff --cached --name-only
     if (-not $staged) {
         Write-Warn 'Nada para commitar - build sem alteracoes.'
+        Write-Host ''
+        Write-Host '  Isso normalmente significa que os arquivos do novo build NAO' -ForegroundColor Yellow
+        Write-Host '  foram copiados para esta pasta (gh-pages), ou que o build' -ForegroundColor Yellow
+        Write-Host '  gerado e identico ao que ja esta publicado.' -ForegroundColor Yellow
+        Write-Host ''
+        Write-Host '  Confira com:' -ForegroundColor Yellow
+        Write-Host '    git status' -ForegroundColor DarkGray
+        Write-Host '    git log --oneline -3 -- static/js' -ForegroundColor DarkGray
     }
     else {
+        Write-Ok ('arquivos staged: ' + (@($staged).Count) + ' arquivo(s)')
+        @($staged) | ForEach-Object { Write-Host ('      ' + $_) -ForegroundColor DarkGray }
+
         git commit -m $Message
         if ($LASTEXITCODE -ne 0) { throw 'Falha no git commit.' }
         Write-Ok ('commit criado: ' + $Message)
